@@ -128,8 +128,35 @@ func DecodeAll(r io.Reader, opts ...Options) (*WEBP, error) {
 	return ret, nil
 }
 
-// Encode writes the image m to w with the given options.
+// Encode writes the image m to w with the given options. To encode many
+// images, use an Encoder.
 func Encode(w io.Writer, m image.Image, o ...Options) error {
+	return NewEncoder().Encode(w, m, o...)
+}
+
+// Encoder encodes many images with one libwebp instance. Encode makes a new
+// instance for every image, and an instance's memory grows by copying until
+// it holds the largest image, so a run of encodes allocates that memory again
+// and again. An Encoder keeps its instance, and libwebp reuses the memory it
+// freed after the previous image.
+//
+// An Encoder is not safe for concurrent use. Use one per goroutine, or a
+// sync.Pool of them. Its memory stays at the size the largest image needed
+// until the Encoder is garbage collected.
+//
+// With a system libwebp loaded (a build without the nodynamic tag), an
+// Encoder holds nothing and each call is the same as Encode.
+type Encoder struct {
+	mod *module
+}
+
+// NewEncoder returns an Encoder. Its libwebp instance is made on first use.
+func NewEncoder() *Encoder {
+	return &Encoder{}
+}
+
+// Encode writes the image m to w with the given options.
+func (e *Encoder) Encode(w io.Writer, m image.Image, o ...Options) error {
 	lossless := false
 	quality := DefaultQuality
 	method := DefaultMethod
@@ -156,18 +183,9 @@ func Encode(w io.Writer, m image.Image, o ...Options) error {
 	}
 
 	if dynamic {
-		err := encodeDynamic(w, m, quality, method, lossless, exact)
-		if err != nil {
-			return err
-		}
-	} else {
-		err := encode(w, m, quality, method, lossless, exact)
-		if err != nil {
-			return err
-		}
+		return encodeDynamic(w, m, quality, method, lossless, exact)
 	}
-
-	return nil
+	return e.encode(w, m, quality, method, lossless, exact)
 }
 
 // EncodeAll writes the animation anim to w; all frames must share the same bounds.

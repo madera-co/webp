@@ -183,7 +183,26 @@ func decode(r io.Reader, configOnly, decodeAll bool) (*WEBP, image.Config, error
 }
 
 func encode(w io.Writer, m image.Image, quality, method int, lossless, exact bool) error {
-	mod := newModule()
+	return encodeWith(newModule(), w, m, quality, method, lossless, exact)
+}
+
+// encode encodes m with the Encoder's instance. The instance is held back
+// until the encode succeeds: after an error or a WASM trap its state is
+// unknown, so the next call makes a new one.
+func (e *Encoder) encode(w io.Writer, m image.Image, quality, method int, lossless, exact bool) error {
+	mod := e.mod
+	if mod == nil {
+		mod = newModule()
+	}
+	e.mod = nil
+	if err := encodeWith(mod, w, m, quality, method, lossless, exact); err != nil {
+		return err
+	}
+	e.mod = mod
+	return nil
+}
+
+func encodeWith(mod *module, w io.Writer, m image.Image, quality, method int, lossless, exact bool) error {
 
 	var data []byte
 	var colorspace int

@@ -1,4 +1,4 @@
-module github.com/gen2brain/webp
+module github.com/madera-co/webp
 
 go 1.23
 

@@ -1,6 +1,6 @@
 ## webp
-[![Status](https://github.com/gen2brain/webp/actions/workflows/test.yml/badge.svg)](https://github.com/gen2brain/webp/actions)
-[![Go Reference](https://pkg.go.dev/badge/github.com/gen2brain/webp.svg)](https://pkg.go.dev/github.com/gen2brain/webp)
+
+Madera's fork of [gen2brain/webp](https://github.com/gen2brain/webp), which is archived. The fork adds `Encoder`, which keeps one libwebp instance across encodes (see below). The module path is `github.com/madera-co/webp`.
 
 Go encoder/decoder for [WebP Image File Format](https://en.wikipedia.org/wiki/WebP) with support for animated WebP images.
 
@@ -14,3 +14,18 @@ For a pure Go alternative, see [vpx](https://github.com/gen2brain/vpx), a WebP a
 
 * `nodynamic` - do not use dynamic/shared library (use only the transpiled Go)
 
+
+### Encoder
+
+Without a system libwebp, `Encode` makes a new libwebp instance for each image and discards it. The instance's memory grows by copying until it holds the image, so encoding many images allocates that memory again for each one. An `Encoder` keeps its instance:
+
+```go
+e := webp.NewEncoder() // one per goroutine: not safe for concurrent use
+for _, img := range images {
+	if err := e.Encode(w, img, webp.Options{Quality: 75}); err != nil {
+		return err
+	}
+}
+```
+
+For a 960×960 image, `Encode` allocates ~21 MB per call and a reused `Encoder` ~0.6 MB (`go test -tags nodynamic -bench Encode`).
