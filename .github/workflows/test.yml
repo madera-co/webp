@@ -1,12 +1,13 @@
-on: [push, pull_request]
+# Runs on a push to main only, on Linux only: Madera's CI runs on main, not on
+# pull requests (madera-co/meta#622). Run the tests locally before you open a
+# pull request.
+on:
+  push:
+    branches: [main]
 name: Test
 jobs:
   test:
-    strategy:
-      matrix:
-        go-version: [1.23.x]
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     env:
       CGO_ENABLED: 0
     steps:
@@ -15,25 +16,21 @@ jobs:
     - name: Install Go
       uses: actions/setup-go@v5
       with:
-        go-version: ${{ matrix.go-version }}
+        go-version: 1.23.x
     - name: Test
-      run: go test
+      run: go test -tags nodynamic ./...
 
   test-dynamic:
-    strategy:
-      matrix:
-        go-version: [1.23.x]
-        os: [ubuntu-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
     - name: Install Go
       uses: actions/setup-go@v5
       with:
-        go-version: ${{ matrix.go-version }}
+        go-version: 1.23.x
     - name: Install package
       run: |
         sudo apt-get update -y; sudo apt-get -y install libwebp-dev
     - name: Test
-      run: go test
+      run: go test ./...
